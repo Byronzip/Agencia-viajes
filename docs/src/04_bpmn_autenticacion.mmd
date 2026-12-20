@@ -1,0 +1,32 @@
+flowchart LR
+    subgraph U["Carril: Usuario"]
+        A(["● Inicio"]) --> B{"¿Tiene cuenta?"}
+        B -- No --> C["Ingresar nombre,<br/>email y contraseña"]
+        B -- Sí --> G["Ingresar email<br/>y contraseña (oculta)"]
+    end
+    subgraph S["Carril: Sistema"]
+        D{"¿Datos válidos?<br/>email · contraseña segura<br/>· email no repetido"}
+        E["Generar hash bcrypt<br/>y guardar como CLIENTE"]
+        Q{"¿Cuenta<br/>bloqueada?"}
+        R["Avisar minutos<br/>restantes"]
+        H{"¿Credenciales<br/>correctas?"}
+        I["Reiniciar intentos y<br/>mostrar menú según rol"]
+        J["Sumar intento fallido"]
+        K{"¿3 intentos?"}
+        X["Bloquear cuenta<br/>5 minutos"]
+        F(["◉ Fin: cuenta creada"])
+        L(["◉ Fin: sesión iniciada"])
+        M(["◉ Fin: acceso denegado"])
+        N["Mostrar error<br/>y pedir de nuevo"]
+    end
+    C --> D
+    D -- Sí --> E --> F
+    D -- "No" --> N
+    N --> C
+    G --> Q
+    Q -- Sí --> R --> M
+    Q -- No --> H
+    H -- Sí --> I --> L
+    H -- No --> J --> K
+    K -- No --> G
+    K -- Sí --> X --> M

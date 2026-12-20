@@ -21,6 +21,10 @@ def _obtener_bcrypt():
 class ErrorValidacion(Exception):
     """Error de datos ingresados por el usuario."""
 
+# Bloqueo temporal de cuentas: tras MAX_INTENTOS fallidos, la cuenta queda bloqueada MINUTOS_BLOQUEO minutos.
+MAX_INTENTOS = 3
+MINUTOS_BLOQUEO = 5
+
 EMAIL_RE = re.compile(r"^[\w.+-]+@[\w-]+\.[\w.-]+$")
 
 def validar_email(email: str) -> bool:
@@ -28,7 +32,7 @@ def validar_email(email: str) -> bool:
 
 def validar_password(password: str) -> None:
     if len(password) < 8:
-        raise ErrorValidacion("La contraseña debe tener al menos 8 carácteres.")
+        raise ErrorValidacion("La contraseña debe tener al menos 8 caracteres.")
     if not re.search(r"[A-Z]", password) or not re.search(r"\d", password):
         raise ErrorValidacion("La contraseña debe incluir una mayúscula y un número.")
 

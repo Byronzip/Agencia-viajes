@@ -62,7 +62,7 @@ def menu_usuario(u):
     while True:
         print(f"\n--- Hola {u.nombre} ({u.rol}) ---")
         print("1. Ver paquetes\n2. Reservar paquete\n3. Mi historial de reservas")
-        if u.rol == "admin":
+        if u.puede_gestionar():
             print("4. Gestionar destinos\n5. Crear paquete")
         print("0. Cerrar sesión")
         op = input("Opción: ").strip()
@@ -81,9 +81,9 @@ def menu_usuario(u):
                 for r in hist:
                     print(f"#{r.id} | {r.paquete_nombre} | {r.personas} persona(s) | "
                           f"${r.total:,.0f} | {r.fecha_reserva}")
-            elif op == "4" and u.rol == "admin":
+            elif op == "4" and u.puede_gestionar():
                 menu_destinos()
-            elif op == "5" and u.rol == "admin":
+            elif op == "5" and u.puede_gestionar():
                 mostrar_destinos()
                 ids = [int(x) for x in input("IDs de destinos (separados por coma): ").split(",")]
                 pid = paquetes.crear(input("Nombre del paquete: "),
@@ -103,6 +103,8 @@ def menu_usuario(u):
 
 def main():
     inicializar_bd()
+    if not auth.existe_admin():
+        print("Aviso: aún no existe un administrador. Créelo con: python crear_admin.py")
     intentos = 0
     while True:
         print("\n=== VIAJES AVENTURA ===\n1. Iniciar sesión\n2. Registrarse\n0. Salir")

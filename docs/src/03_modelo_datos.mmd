@@ -1,0 +1,40 @@
+erDiagram
+    USUARIOS ||--o{ RESERVAS : realiza
+    PAQUETES ||--o{ RESERVAS : "es reservado en"
+    PAQUETES ||--|{ PAQUETE_DESTINOS : contiene
+    DESTINOS ||--o{ PAQUETE_DESTINOS : "forma parte de"
+    USUARIOS {
+        int id PK
+        text nombre
+        text email UK
+        text password_hash
+        text rol "admin o cliente"
+        int intentos_fallidos
+        text bloqueado_hasta
+    }
+    DESTINOS {
+        int id PK
+        text nombre
+        text pais
+        text descripcion
+        real costo "CHECK > 0"
+    }
+    PAQUETES {
+        int id PK
+        text nombre
+        text fecha_inicio
+        text fecha_fin
+        int cupos "CHECK > 0"
+    }
+    PAQUETE_DESTINOS {
+        int paquete_id PK,FK
+        int destino_id PK,FK
+    }
+    RESERVAS {
+        int id PK
+        int usuario_id FK
+        int paquete_id FK
+        int personas "CHECK > 0"
+        real total
+        text fecha_reserva
+    }

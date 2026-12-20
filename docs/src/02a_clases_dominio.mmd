@@ -1,0 +1,56 @@
+classDiagram
+    direction LR
+    class Usuario {
+        <<abstract>>
+        +int id
+        +str nombre
+        +str email
+        +rol()* str
+        +es_admin() bool
+        +puede_gestionar() bool
+    }
+    class Cliente {
+        +rol() str
+    }
+    class Administrador {
+        +rol() str
+        +es_admin() bool
+    }
+    class Reserva {
+        <<dataclass>>
+        +int id
+        +int usuario_id
+        +int paquete_id
+        +int personas
+        +float total
+        +str fecha_reserva
+        +str paquete_nombre
+    }
+    class Paquete {
+        <<dataclass>>
+        +int id
+        +str nombre
+        +date fecha_inicio
+        +date fecha_fin
+        +int cupos
+        +list~Destino~ destinos
+        #int _ocupados
+        +ocupados() int
+        +costo_por_persona() float
+        +disponibles() int
+        +puede_reservar(personas) bool
+        +calcular_total(personas) float
+    }
+    class Destino {
+        <<dataclass>>
+        +int id
+        +str nombre
+        +str pais
+        +str descripcion
+        +float costo
+    }
+    Usuario <|-- Cliente
+    Usuario <|-- Administrador
+    Usuario "1" --> "0..*" Reserva : realiza
+    Reserva "0..*" --> "1" Paquete : corresponde a
+    Paquete "0..*" o-- "1..*" Destino : incluye

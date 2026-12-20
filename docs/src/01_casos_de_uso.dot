@@ -1,0 +1,26 @@
+digraph UC {
+  rankdir=LR; splines=true; nodesep=0.35; ranksep=1.1;
+  fontname="Helvetica"; node [fontname="Helvetica", fontsize=12]; edge [fontname="Helvetica", fontsize=10];
+  Cliente [shape=none, label="", image="actor.png", xlabel="Cliente"];
+  Admin   [shape=none, label="", image="actor.png", xlabel="Administrador"];
+  subgraph cluster_s {
+    label="Sistema Viajes Aventura"; fontsize=14; style="rounded"; color="#555555";
+    node [shape=ellipse, style=filled, fillcolor="#eef2ff", color="#4f46e5"];
+    UC1 [label="Registrarse"];
+    UC2 [label="Iniciar sesión"];
+    UC3 [label="Ver paquetes\ny disponibilidad"];
+    UC4 [label="Reservar paquete"];
+    UC5 [label="Consultar historial\nde reservas"];
+    UC6 [label="Gestionar destinos\n(crear, listar,\nmodificar, eliminar)"];
+    UC7 [label="Crear paquete\nturístico"];
+    UC8 [label="Calcular costo\ndel paquete", fillcolor="#f5f5f5"];
+    UC9 [label="Validar datos\ningresados", fillcolor="#f5f5f5"];
+  }
+  edge [arrowhead=none, color="#333333"];
+  Cliente -> {UC1 UC2 UC3 UC4 UC5};
+  Admin -> {UC6 UC7};
+  Admin -> Cliente [arrowhead=onormal, style=solid, label="generalización\n(hereda funciones)", constraint=false];
+  edge [style=dashed, arrowhead=vee, color="#777777", label="«include»"];
+  UC3 -> UC8; UC4 -> UC8; UC7 -> UC8;
+  UC1 -> UC9; UC4 -> UC9; UC6 -> UC9; UC7 -> UC9;
+}

@@ -1,0 +1,8 @@
+flowchart TB
+    U(["👤 Usuario (consola)"]) --> M["main.py<br/><b>Presentación</b><br/>menús según rol"]
+    M --> SV["servicios.py<br/><b>Lógica de negocio</b><br/>AuthService · DestinoService<br/>PaqueteService · ReservaService"]
+    SV --> SEG["seguridad.py<br/><b>Seguridad</b><br/>bcrypt · validaciones · bloqueo"]
+    SV --> MO["modelos.py<br/><b>Modelos POO</b><br/>Usuario → Cliente / Administrador<br/>Destino · Paquete · Reserva"]
+    SV --> DB["db.py<br/><b>Persistencia</b><br/>conexión · commit/rollback"]
+    DB --> F[("viajes_aventura.db<br/>SQLite")]
+    A["crear_admin.py<br/><b>Script inicial</b><br/>crea administradores"] --> SV

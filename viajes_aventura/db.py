@@ -9,7 +9,7 @@ DB_PATH = Path(__file__).parent / "viajes_aventura.db"
 
 @contextmanager
 def conexion(): 
-    conn = sqlite3.connect(DB_PATH) 
+    conn = sqlite3.connect(DB_PATH, timeout=10)  # si otra operación está escribiendo, espera hasta 10 s
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")  # sin esto SQLite no respeta las claves foráneas
     try:
@@ -30,7 +30,9 @@ def inicializar_bd():
     nombre TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
-    rol TEXT NOT NULL DEFAULT 'cliente'
+    rol TEXT NOT NULL DEFAULT 'cliente' CHECK (rol IN ('admin', 'cliente')),
+    intentos_fallidos INTEGER NOT NULL DEFAULT 0,
+    bloqueado_hasta TEXT
     );
     CREATE TABLE IF NOT EXISTS destinos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -60,3 +62,13 @@ def inicializar_bd():
     fecha_reserva TEXT NOT NULL
     );
     """)
+        _migrar(c)
+
+
+def _migrar(c):
+    """Agrega las columnas nuevas a una base de datos creada con la versión anterior, sin borrar datos."""
+    columnas = {fila["name"] for fila in c.execute("PRAGMA table_info(usuarios)")}
+    if "intentos_fallidos" not in columnas:
+        c.execute("ALTER TABLE usuarios ADD COLUMN intentos_fallidos INTEGER NOT NULL DEFAULT 0")
+    if "bloqueado_hasta" not in columnas:
+        c.execute("ALTER TABLE usuarios ADD COLUMN bloqueado_hasta TEXT")

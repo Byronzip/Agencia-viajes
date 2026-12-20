@@ -1,36 +1,62 @@
 import sqlite3
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from db import conexion
-from modelos import Destino, Paquete, Reserva, Usuario
-from seguridad import (ErrorValidacion, hashear_password, validar_costo,
+from modelos import Destino, Paquete, Reserva, Usuario, crear_usuario
+from seguridad import (MAX_INTENTOS, MINUTOS_BLOQUEO, ErrorValidacion, hashear_password, validar_costo,
                        validar_email, validar_entero_positivo, validar_fecha,
                        validar_password, verificar_password)
 
 class AuthService:
-    def registrar(self, nombre, email, password) -> int:
+    def _validar_datos(self, nombre, email, password):
         nombre, email = nombre.strip(), email.strip().lower()
-        # Validar los datos de entrada
         if not nombre or not email or not password:
             raise ErrorValidacion("Todos los campos son obligatorios.")
         if not validar_email(email):
             raise ErrorValidacion("Formato de email inválido.")
         validar_password(password)
+        return nombre, email
+
+    def _crear(self, nombre, email, password, rol) -> int:
+        nombre, email = self._validar_datos(nombre, email, password)
         with conexion() as c:
-            total = c.execute("SELECT COUNT(*) FROM usuarios").fetchone()[0]
-            rol = "admin" if total == 0 else "cliente"   # el primer usuario registrado es el administrador
             try:
                 cur = c.execute("INSERT INTO usuarios (nombre, email, password_hash, rol) VALUES (?, ?, ?, ?)",
-                                (nombre.strip(), email, hashear_password(password), rol))
+                                (nombre, email, hashear_password(password), rol))
             except sqlite3.IntegrityError:
                 raise ErrorValidacion("El email ya está registrado.")
             return cur.lastrowid
 
+    def registrar(self, nombre, email, password) -> int:
+        """Registro público: SIEMPRE crea clientes."""
+        return self._crear(nombre, email, password, "cliente")
+
+    def crear_administrador(self, nombre, email, password) -> int:
+        """Solo se usa desde el script crear_admin.py, nunca desde el menú público."""
+        return self._crear(nombre, email, password, "admin")
+
+    def existe_admin(self) -> bool:
+        with conexion() as c:
+            return c.execute("SELECT 1 FROM usuarios WHERE rol = 'admin'").fetchone() is not None
+
     def login(self, email, password) -> Usuario:
+        ahora = datetime.now()
         with conexion() as c:
             f = c.execute("SELECT * FROM usuarios WHERE email = ?", (email.strip().lower(),)).fetchone()
-        if f and verificar_password(password, f["password_hash"]):
-            return Usuario(f["id"], f["nombre"], f["email"], f["rol"])
+            if not f:
+                return None  # mensaje genérico: no revelamos si el email existe
+            if f["bloqueado_hasta"] and datetime.fromisoformat(f["bloqueado_hasta"]) > ahora:
+                minutos = int((datetime.fromisoformat(f["bloqueado_hasta"]) - ahora).total_seconds() // 60) + 1
+                raise ErrorValidacion(f"Cuenta bloqueada temporalmente. Intente de nuevo en {minutos} minuto(s).")
+            if verificar_password(password, f["password_hash"]):
+                c.execute("UPDATE usuarios SET intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = ?", (f["id"],))
+                return crear_usuario(f["id"], f["nombre"], f["email"], f["rol"])
+            intentos = f["intentos_fallidos"] + 1
+            if intentos >= MAX_INTENTOS:
+                hasta = (ahora + timedelta(minutes=MINUTOS_BLOQUEO)).isoformat(timespec="seconds")
+                c.execute("UPDATE usuarios SET intentos_fallidos = 0, bloqueado_hasta = ? WHERE id = ?", (hasta, f["id"]))
+            else:
+                c.execute("UPDATE usuarios SET intentos_fallidos = ? WHERE id = ?", (intentos, f["id"]))
         return None
 
 class DestinoService:
@@ -112,17 +138,20 @@ class PaqueteService:
 class ReservaService:
     def reservar(self, usuario_id, id_paquete, personas) -> int:
         personas = validar_entero_positivo(personas)
-        paquete = PaqueteService().obtener(id_paquete)
-        if not paquete:
-            raise ErrorValidacion("El paquete no existe.")
-        if personas > paquete.disponibles:
-            raise ErrorValidacion(f"Solo quedan {paquete.disponibles} cupos disponibles.")
-        total = paquete.costo_por_persona * personas
         with conexion() as c:
+            # BEGIN IMMEDIATE bloquea la escritura desde YA: revisar cupos e insertar ocurre en la MISMA
+            # transacción, así dos clientes que reservan al mismo tiempo no pueden sobrevender el paquete.
+            c.execute("BEGIN IMMEDIATE")
+            f = c.execute("SELECT * FROM paquetes WHERE id = ?", (id_paquete,)).fetchone()
+            if not f:
+                raise ErrorValidacion("El paquete no existe.")
+            paquete = PaqueteService()._armar(c, f)
+            if not paquete.puede_reservar(personas):
+                raise ErrorValidacion(f"Solo quedan {paquete.disponibles} cupos disponibles.")
             cur = c.execute(
                 "INSERT INTO reservas (usuario_id, paquete_id, personas, total, fecha_reserva) "
                 "VALUES (?,?,?,?,?)",
-                (usuario_id, id_paquete, personas, total,
+                (usuario_id, id_paquete, personas, paquete.calcular_total(personas),
                  datetime.now().isoformat(timespec="seconds")))
             return cur.lastrowid
 
